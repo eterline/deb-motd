@@ -1,0 +1,58 @@
+name: Release
+
+on:
+  push:
+    tags:
+      - 'v*'
+
+permissions:
+  contents: write
+
+jobs:
+  release:
+    runs-on: ubuntu-latest
+
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v5
+
+      - name: Setup Go
+        uses: actions/setup-go@v6
+        with:
+          go-version: '1.27.x'
+          cache: false
+
+      - name: Build
+        id: build
+        shell: bash
+        run: |
+          VERSION=$(date +%s)
+
+          mkdir -p dist
+
+          CGO_ENABLED=0 GOOS=linux GOARCH=amd64 \
+            go build \
+            -trimpath \
+            -ldflags="-s -w -X main.Version=${VERSION}" \
+            -o dist/app-linux-amd64 \
+            main.go
+
+          CGO_ENABLED=0 GOOS=linux GOARCH=arm64 \
+            go build \
+            -trimpath \
+            -ldflags="-s -w -X main.Version=${VERSION}" \
+            -o dist/app-linux-arm64 \
+            main.go
+
+          echo "version=${VERSION}" >> "$GITHUB_OUTPUT"
+
+      - name: Create Release
+        uses: softprops/action-gh-release@v2
+        with:
+          tag_name: ${{ github.ref_name }}
+          name: Release ${{ steps.build.outputs.version }}
+          body: |
+            Version: `${{ steps.build.outputs.version }}`
+            Commit: `${{ github.sha }}`
+          files: |
+            dist/*
