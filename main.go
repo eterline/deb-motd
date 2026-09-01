@@ -563,15 +563,57 @@ func availableUpdates() int {
 }
 
 func hostUUID() string {
-	if idRaw, err := os.ReadFile("/var/lib/dbus/machine-id"); err == nil {
-		return string(bytes.TrimSpace(bytes.Trim(idRaw, "\n")))
+	paths := []string{
+		"/var/lib/dbus/machine-id",
+		"/etc/machine-id",
 	}
 
-	if idRaw, err := os.ReadFile("/etc/machine-id"); err == nil {
-		return string(bytes.TrimSpace(bytes.Trim(idRaw, "\n")))
+	for _, path := range paths {
+		idRaw, err := os.ReadFile(path)
+		if err != nil {
+			continue
+		}
+
+		id := strings.TrimSpace(string(idRaw))
+		if id == "" {
+			continue
+		}
+
+		id = normalizeUUID(id)
+		if id != "" {
+			return id
+		}
 	}
 
 	return "<NULL>"
+}
+
+func normalizeUUID(id string) string {
+	id = strings.ToLower(strings.TrimSpace(id))
+
+	id = strings.ReplaceAll(id, "-", "")
+	id = strings.ReplaceAll(id, "{", "")
+	id = strings.ReplaceAll(id, "}", "")
+
+	if len(id) != 32 {
+		return ""
+	}
+
+	for _, c := range id {
+		if !((c >= '0' && c <= '9') || (c >= 'a' && c <= 'f')) {
+			return ""
+		}
+	}
+
+	// xxxxxxxx-xxxx-xxxx-xxxx-xxxxxxxxxxxx
+	return fmt.Sprintf(
+		"%s-%s-%s-%s-%s",
+		id[0:8],
+		id[8:12],
+		id[12:16],
+		id[16:20],
+		id[20:32],
+	)
 }
 
 func printMOTD(i SystemInfo) {
