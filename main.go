@@ -27,6 +27,8 @@ const (
 )
 
 type SystemInfo struct {
+	MotdDurationMs int64
+
 	HostUUID string
 	Hostname string
 	Kernel   string
@@ -63,7 +65,9 @@ func main() {
 		mu   sync.Mutex
 	)
 
-	// Большинство данных берём напрямую из kernel interfaces.
+	startAt := time.Now()
+
+	info.HostUUID = hostUUID()
 	info.Hostname, _ = os.Hostname()
 	info.Kernel = kernelVersion()
 	info.OS = prettyOS()
@@ -82,39 +86,40 @@ func main() {
 	info.Users = loggedUsers()
 	info.Disks = diskUsage()
 
-	// Медленные/внешние операции запускаем параллельно.
-	wg.Add(3)
-
-	go func() {
-		defer wg.Done()
+	wg.Go(func() {
 		v := failedSystemdUnits()
 
 		mu.Lock()
 		info.FailedUnits = v
 		mu.Unlock()
-	}()
+	})
 
-	go func() {
-		defer wg.Done()
+	wg.Go(func() {
+		v := failedSystemdUnits()
+
+		mu.Lock()
+		info.FailedUnits = v
+		mu.Unlock()
+	})
+
+	wg.Go(func() {
 		v := journalErrors()
 
 		mu.Lock()
 		info.JournalError = v
 		mu.Unlock()
-	}()
+	})
 
-	go func() {
-		defer wg.Done()
+	wg.Go(func() {
 		v := availableUpdates()
 
 		mu.Lock()
 		info.Updates = v
 		mu.Unlock()
-	}()
+	})
 
 	wg.Wait()
-
-	info.HostUUID = hostUUID()
+	info.MotdDurationMs = time.Since(startAt).Milliseconds()
 
 	printMOTD(info)
 }
@@ -733,4 +738,5 @@ func printMOTD(i SystemInfo) {
 
 	fmt.Println()
 	fmt.Println("===============================================================")
+	fmt.Printf("MOTD load duration : %d ms\n", i.MotdDurationMs)
 }
