@@ -10,7 +10,9 @@ import (
 	"github.com/eterline/deb-motd/internal/motd"
 )
 
-var version = "dev"
+var (
+	Version = "dev"
+)
 
 func main() {
 	showVersion := flag.Bool("version", false, "print version")
@@ -18,7 +20,7 @@ func main() {
 	flag.Parse()
 
 	if *showVersion {
-		fmt.Println(version)
+		fmt.Println(Version)
 		return
 	}
 
@@ -26,6 +28,6 @@ func main() {
 	defer cancel()
 
 	info := motd.Collect(ctx)
-	info.Version = version
+	info.Version = Version
 	motd.Render(os.Stdout, info, motd.RenderOptions{Color: !*noColor && os.Getenv("NO_COLOR") == ""})
 }
