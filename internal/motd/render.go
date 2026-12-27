@@ -43,23 +43,27 @@ func Render(w io.Writer, i Info, opts RenderOptions) {
 	row(fmt.Sprintf("%-7s %-13s %-12s %-7s %-13s", "TEMP", i.Temperature, "", "SOCKETS", fmt.Sprint(i.Sockets)))
 	fmt.Fprintln(w, p.c(muted, "├"+border+"┤"))
 
+	// Network interfaces info info
+	row(fmt.Sprintf("%-12s %-20s %-11s %-14s", "NETWORK RX", humanBytes(i.RXBytes), "NETWORK TX", humanBytes(i.TXBytes)))
 	row(fmt.Sprintf("%-12s %-20s %-39s", "INTERFACE", "MAC", "ADDRESS"))
 	for _, iface := range i.NetIfaces {
 		row(fmt.Sprintf("%-12s %-20s %-39s", iface.Name, iface.MAC, iface.Addr))
 	}
 
+	// User sessions info
 	fmt.Fprintln(w, p.c(muted, "├"+border+"┤"))
-
+	userCount := len(i.Users)
+	row(fmt.Sprintf("%-11s %s", "USERS LOGGED", fmt.Sprint(userCount)))
 	row(fmt.Sprintf("%-12s %-20s %-39s", "USER", "TERMINAL", "HOST"))
 	for _, user := range i.Users {
 		row(fmt.Sprintf("%-12s %-20s %-39s", user.Name, user.Terminal, user.Host))
 	}
 
-	userCount := len(i.Users)
-
+	// Network and Unit services info
 	fmt.Fprintln(w, p.c(muted, "├"+border+"┤"))
-	row(fmt.Sprintf("%-11s %-14s %-11s %-14s %-8s %-8s", "NETWORK RX", humanBytes(i.RXBytes), "NETWORK TX", humanBytes(i.TXBytes), "USERS", fmt.Sprint(userCount)))
 	row(fmt.Sprintf("%-14s %-8s %-16s %-8s %-10s %-8s", "FAILED UNITS", fmt.Sprint(i.FailedUnits), "JOURNAL ERRORS", fmt.Sprint(i.JournalErrors), "UPDATES", fmt.Sprint(i.Updates)))
+
+	// Disks/Storage info
 	if len(i.Disks) > 0 {
 		fmt.Fprintln(w, p.c(muted, "├"+border+"┤"))
 		row(fmt.Sprintf("%-14s %-8s %-8s %-8s %-7s %-23s", "FILESYSTEM", "SIZE", "USED", "FREE", "USE", "MOUNT"))
@@ -67,6 +71,9 @@ func Render(w io.Writer, i Info, opts RenderOptions) {
 			row(fmt.Sprintf("%-14s %-8s %-8s %-8s %-7s %-23s", fit(d.Filesystem, 14), d.Size, d.Used, d.Available, d.Percent, fit(d.Mountpoint, 23)))
 		}
 	}
+
+	// Metadata info
+	fmt.Fprintln(w, p.c(muted, "├"+border+"┤"))
 	row(fmt.Sprintf("%s  %s  %s  %s", "VERSION", i.Version, "GENERATED", i.Date))
 	fmt.Fprintln(w, p.c(muted, "╰"+border+"╯"))
 	fmt.Fprintf(w, "%s %d ms\n", p.c(muted, "Collection time:"), i.DurationMS)
