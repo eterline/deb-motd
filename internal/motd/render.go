@@ -25,20 +25,13 @@ func (p painter) c(code, s string) string {
 	return code + s + reset
 }
 
-func (p painter) status(n int) string {
-	if n == 0 {
-		return p.c(green, fmt.Sprint(n))
-	}
-	return p.c(red, fmt.Sprint(n))
-}
-
 // Render prints a compact dashboard designed for SSH terminals and plain logs.
 func Render(w io.Writer, i Info, opts RenderOptions) {
 	p := painter{enabled: opts.Color}
 	border := "──────────────────────────────────────────────────────────────────────────────"
 	fmt.Fprintln(w, p.c(muted, "╭"+border+"╮"))
 	row := func(s string) { fmt.Fprintf(w, "│ %-76s │\n", fit(s, 76)) }
-	fmt.Fprintln(w, p.c(bold+cyan, "│ "+fit("DEB-MOTD  /  SYSTEM OVERVIEW", 76)+" │"))
+	fmt.Fprintln(w, p.c(bold+cyan, "│ "+fit("WELCOME!  /  SYSTEM OVERVIEW  /  Eterline", 76)+" │"))
 	fmt.Fprintln(w, p.c(muted, "├"+border+"┤"))
 	row(fmt.Sprintf("%-7s %-25s %-6s %-35s", "HOST", fit(i.Hostname, 25), "OS", fit(i.OS, 35)))
 	row(fmt.Sprintf("%-7s %-25s %-6s %-35s", "KERNEL", fit(i.Kernel, 25), "ARCH", fit(i.Architecture, 35)))
@@ -49,7 +42,23 @@ func Render(w io.Writer, i Info, opts RenderOptions) {
 	row(fmt.Sprintf("%-7s %-13s %-12s %-7s %-13s", "MEMORY", fmt.Sprintf("%d/%d MB", i.MemUsedMB, i.MemTotalMB), bar(float64(memPct), 12), "SWAP", fmt.Sprintf("%d/%d MB", i.SwapUsedMB, i.SwapTotalMB)))
 	row(fmt.Sprintf("%-7s %-13s %-12s %-7s %-13s", "TEMP", i.Temperature, "", "SOCKETS", fmt.Sprint(i.Sockets)))
 	fmt.Fprintln(w, p.c(muted, "├"+border+"┤"))
-	row(fmt.Sprintf("%-11s %-14s %-11s %-14s %-8s %-8s", "NETWORK RX", humanBytes(i.RXBytes), "NETWORK TX", humanBytes(i.TXBytes), "USERS", fmt.Sprint(i.Users)))
+
+	row(fmt.Sprintf("%-12s %-20s %-39s", "INTERFACE", "MAC", "ADDRESS"))
+	for _, iface := range i.NetIfaces {
+		row(fmt.Sprintf("%-12s %-20s %-39s", iface.Name, iface.MAC, iface.Addr))
+	}
+
+	fmt.Fprintln(w, p.c(muted, "├"+border+"┤"))
+
+	row(fmt.Sprintf("%-12s %-20s %-39s", "USER", "TERMINAL", "HOST"))
+	for _, user := range i.Users {
+		row(fmt.Sprintf("%-12s %-20s %-39s", user.Name, user.Terminal, user.Host))
+	}
+
+	userCount := len(i.Users)
+
+	fmt.Fprintln(w, p.c(muted, "├"+border+"┤"))
+	row(fmt.Sprintf("%-11s %-14s %-11s %-14s %-8s %-8s", "NETWORK RX", humanBytes(i.RXBytes), "NETWORK TX", humanBytes(i.TXBytes), "USERS", fmt.Sprint(userCount)))
 	row(fmt.Sprintf("%-14s %-8s %-16s %-8s %-10s %-8s", "FAILED UNITS", fmt.Sprint(i.FailedUnits), "JOURNAL ERRORS", fmt.Sprint(i.JournalErrors), "UPDATES", fmt.Sprint(i.Updates)))
 	if len(i.Disks) > 0 {
 		fmt.Fprintln(w, p.c(muted, "├"+border+"┤"))
@@ -96,4 +105,11 @@ func humanBytes(v uint64) string {
 		return fmt.Sprintf("%.1f GiB", float64(v)/(mb*1024))
 	}
 	return fmt.Sprintf("%.1f MiB", float64(v)/mb)
+}
+
+func changeEmptyString(src, want string) string {
+	if src == "" {
+		return want
+	}
+	return src
 }

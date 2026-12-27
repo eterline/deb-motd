@@ -19,8 +19,9 @@ type Info struct {
 	Temperature   string
 	RXBytes       uint64
 	TXBytes       uint64
+	NetIfaces     []NetIface
 	Sockets       int
-	Users         int
+	Users         []UserSession
 	Disks         []Disk
 	InitSystem    string
 	FailedUnits   int
@@ -38,6 +39,19 @@ type Disk struct {
 	Available  string
 	Percent    string
 	Mountpoint string
+}
+
+type NetIface struct {
+	Name string
+	MAC  string
+	Addr string
+	MTU  int
+}
+
+type UserSession struct {
+	Name     string
+	Terminal string
+	Host     string
 }
 
 // RenderOptions controls terminal output.

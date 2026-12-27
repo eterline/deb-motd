@@ -2,42 +2,91 @@ package motd
 
 import (
 	"bufio"
+	"bytes"
 	"context"
 	"fmt"
+	"net"
 	"os"
 	"os/exec"
 	"path/filepath"
 	"runtime"
 	"strconv"
 	"strings"
+	"sync"
 	"time"
 )
 
 // Collect gathers host metrics using Linux procfs/sysfs and available system tools.
 func Collect(ctx context.Context) Info {
 	started := time.Now()
-	i := Info{Version: "dev", Date: time.Now().Format("2006-01-02 15:04:05 MST"), Architecture: runtime.GOARCH}
-	i.Hostname, _ = os.Hostname()
-	i.MachineID = readFirst("/etc/machine-id", "/var/lib/dbus/machine-id")
-	if i.MachineID == "" {
-		i.MachineID = "unavailable"
+
+	i := Info{
+		Version:      "dev",
+		Date:         started.Format("2006-01-02 15:04:05 MST"),
+		Architecture: runtime.GOARCH,
 	}
-	i.OS = prettyOS()
-	i.Kernel = readFirst("/proc/sys/kernel/osrelease")
-	i.Uptime = uptime()
-	i.Load = loadAverage()
-	i.CPUPercent = cpuUsage()
-	i.MemTotalMB, i.MemUsedMB = memory()
-	i.SwapTotalMB, i.SwapUsedMB = swap()
-	i.Temperature = temperature()
-	i.RXBytes, i.TXBytes = networkTraffic()
-	i.Sockets = socketCount()
-	i.Users = loggedUsers(ctx)
-	i.Disks = diskUsage(ctx)
-	i.InitSystem = detectInit()
-	i.FailedUnits, i.JournalErrors = serviceHealth(ctx, i.InitSystem)
-	i.Updates, i.UpdateSource = availableUpdates(ctx)
+
+	var wg sync.WaitGroup
+
+	// System information.
+	wg.Go(func() {
+		i.Hostname, _ = os.Hostname()
+
+		i.MachineID = readFirst(
+			"/etc/machine-id",
+			"/var/lib/dbus/machine-id",
+		)
+		if i.MachineID == "" {
+			i.MachineID = "unavailable"
+		}
+
+		i.OS = prettyOS()
+		i.Kernel = readFirst("/proc/sys/kernel/osrelease")
+		i.InitSystem = detectInit()
+	})
+
+	// System resources.
+	wg.Go(func() {
+		i.Uptime = uptime()
+		i.Load = loadAverage()
+		i.CPUPercent = cpuUsage()
+		i.MemTotalMB, i.MemUsedMB = memory()
+		i.SwapTotalMB, i.SwapUsedMB = swap()
+		i.Temperature = temperature()
+	})
+
+	// Network.
+	wg.Go(func() {
+		i.RXBytes, i.TXBytes = networkTraffic()
+		i.NetIfaces = netIfaces()
+	})
+
+	// Storage.
+	wg.Go(func() {
+		i.Disks = diskUsage(ctx)
+	})
+
+	// Services.
+	wg.Go(func() {
+		initSystem := detectInit()
+		i.FailedUnits, i.JournalErrors = serviceHealth(ctx, initSystem)
+	})
+
+	// Package updates.
+	wg.Go(func() {
+		i.Updates, i.UpdateSource = availableUpdates(ctx)
+	})
+
+	// Sessions and sockets.
+	wg.Go(func() {
+		i.Sockets = socketCount()
+		i.Users = loggedUsers(ctx)
+	})
+
+	wg.Wait()
+
 	i.DurationMS = time.Since(started).Milliseconds()
+
 	return i
 }
 
@@ -128,8 +177,10 @@ func parseMeminfo() map[string]uint64 {
 		return nil
 	}
 	defer f.Close()
+
 	values := make(map[string]uint64)
 	s := bufio.NewScanner(f)
+
 	for s.Scan() {
 		p := strings.Fields(s.Text())
 		if len(p) < 2 {
@@ -138,6 +189,11 @@ func parseMeminfo() map[string]uint64 {
 		v, _ := strconv.ParseUint(p[1], 10, 64)
 		values[strings.TrimSuffix(p[0], ":")] = v
 	}
+
+	if s.Err() != nil {
+		return map[string]uint64{}
+	}
+
 	return values
 }
 
@@ -185,7 +241,9 @@ func networkTraffic() (rx, tx uint64) {
 		return
 	}
 	defer f.Close()
+
 	s := bufio.NewScanner(f)
+
 	for s.Scan() {
 		p := strings.SplitN(s.Text(), ":", 2)
 		if len(p) != 2 || strings.TrimSpace(p[0]) == "lo" {
@@ -200,7 +258,47 @@ func networkTraffic() (rx, tx uint64) {
 		rx += a
 		tx += b
 	}
+
+	if s.Err() != nil {
+		return 0, 0
+	}
+
 	return
+}
+
+func netIfaces() []NetIface {
+
+	var ifaces []NetIface
+
+	ifs, err := net.Interfaces()
+	if err != nil {
+		return ifaces
+	}
+
+	for _, iface := range ifs {
+
+		info := NetIface{
+			Name: iface.Name,
+			MAC:  changeEmptyString(iface.HardwareAddr.String(), "---"),
+			MTU:  iface.MTU,
+		}
+
+		addrs, err := iface.Addrs()
+
+		if err == nil && len(addrs) > 0 {
+			for _, addr := range addrs {
+				info := info
+				info.Addr = addr.String()
+				ifaces = append(ifaces, info)
+			}
+			continue
+		}
+
+		ifaces = append(ifaces, info)
+
+	}
+
+	return ifaces
 }
 
 func socketCount() int {
@@ -218,18 +316,35 @@ func socketCount() int {
 	return count
 }
 
-func loggedUsers(ctx context.Context) int {
+func loggedUsers(ctx context.Context) []UserSession {
 	out, err := exec.CommandContext(ctx, "who").Output()
 	if err != nil {
-		return 0
+		return nil
 	}
-	count := 0
-	for _, line := range strings.Split(strings.TrimSpace(string(out)), "\n") {
-		if strings.TrimSpace(line) != "" {
-			count++
+
+	var users []UserSession
+
+	scanner := bufio.NewScanner(bytes.NewReader(out))
+	for scanner.Scan() {
+		fields := strings.Fields(scanner.Text())
+		if len(fields) < 2 {
+			continue
 		}
+
+		user := UserSession{
+			Name:     fields[0],
+			Terminal: fields[1],
+		}
+
+		if len(fields) >= 5 {
+			host := strings.Join(fields[4:], " ")
+			user.Host = strings.Trim(host, "()")
+		}
+
+		users = append(users, user)
 	}
-	return count
+
+	return users
 }
 
 func diskUsage(ctx context.Context) []Disk {
