@@ -4,11 +4,14 @@ import (
 	"bytes"
 	"strings"
 	"testing"
+
+	"github.com/eterline/deb-motd/internal/config"
 )
 
 func TestRenderPlainText(t *testing.T) {
 	var b bytes.Buffer
-	Render(&b, Info{Hostname: "node-1", OS: "Debian GNU/Linux", Kernel: "6.1", Architecture: "amd64", Uptime: "2d 3h", InitSystem: "systemd", Temperature: "N/A", Date: "now", Version: "test"}, RenderOptions{})
+	cfg := config.InitDebMotdConfig()
+	Render(cfg, &b, Info{Hostname: "node-1", OS: "Debian GNU/Linux", Kernel: "6.1", Architecture: "amd64", Uptime: "2d 3h", InitSystem: "systemd", Temperature: "N/A", Date: "now", Version: "test"}, RenderOptions{})
 	got := b.String()
 	for _, want := range []string{"DEB-MOTD", "node-1", "Debian GNU/Linux", "systemd", "Collection time:"} {
 		if !strings.Contains(got, want) {

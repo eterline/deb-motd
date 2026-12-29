@@ -4,6 +4,9 @@ import (
 	"fmt"
 	"io"
 	"strings"
+
+	"github.com/eterline/deb-motd/internal/config"
+	"github.com/eterline/deb-motd/internal/tools"
 )
 
 const (
@@ -26,21 +29,39 @@ func (p painter) c(code, s string) string {
 }
 
 // Render prints a compact dashboard designed for SSH terminals and plain logs.
-func Render(w io.Writer, i Info, opts RenderOptions) {
+func Render(cfg *config.DebMotdConfig, w io.Writer, i Info, opts RenderOptions) {
 	p := painter{enabled: opts.Color}
 	border := "──────────────────────────────────────────────────────────────────────────────"
 	fmt.Fprintln(w, p.c(muted, "╭"+border+"╮"))
 	row := func(s string) { fmt.Fprintf(w, "│ %-76s │\n", fit(s, 76)) }
-	fmt.Fprintln(w, p.c(bold+cyan, "│ "+fit("WELCOME!  /  SYSTEM OVERVIEW  /  Eterline", 76)+" │"))
+	fmt.Fprintln(w, p.c(bold+cyan, "│ "+fit("WELCOME!  /  SYSTEM OVERVIEW  /  EN+ Digital", 76)+" │"))
 	fmt.Fprintln(w, p.c(muted, "├"+border+"┤"))
 	row(fmt.Sprintf("%-7s %-25s %-6s %-35s", "HOST", fit(i.Hostname, 25), "OS", fit(i.OS, 35)))
 	row(fmt.Sprintf("%-7s %-25s %-6s %-35s", "KERNEL", fit(i.Kernel, 25), "ARCH", fit(i.Architecture, 35)))
 	row(fmt.Sprintf("%-7s %-25s %-6s %-35s", "UPTIME", fit(i.Uptime, 25), "INIT", fit(i.InitSystem, 35)))
+
+	if len(cfg.Descriptions) > 0 {
+		fmt.Fprintln(w, p.c(muted, "├"+border+"┤"))
+		for descr, key := range cfg.Descriptions {
+
+			line := fmt.Sprintf("%-8s| %-35s",
+				fit(strings.TrimSpace(descr), 8),
+				fit(tools.ChangeEmptyString(strings.TrimSpace(key), "---"), 35),
+			)
+
+			fmt.Fprintln(w, p.c(bold+green, "│ "+fit(line, 76)+" │"))
+
+		}
+	}
+
 	fmt.Fprintln(w, p.c(muted, "├"+border+"┤"))
 	row(fmt.Sprintf("%-7s %-6s %-12s %-7s %-6s %-12s", "CPU", fmt.Sprintf("%.1f%%", i.CPUPercent), bar(i.CPUPercent, 12), "LOAD", i.Load, ""))
 	memPct := percent(i.MemUsedMB, i.MemTotalMB)
 	row(fmt.Sprintf("%-7s %-13s %-12s %-7s %-13s", "MEMORY", fmt.Sprintf("%d/%d MB", i.MemUsedMB, i.MemTotalMB), bar(float64(memPct), 12), "SWAP", fmt.Sprintf("%d/%d MB", i.SwapUsedMB, i.SwapTotalMB)))
-	row(fmt.Sprintf("%-7s %-13s %-12s %-7s %-13s", "TEMP", i.Temperature, "", "SOCKETS", fmt.Sprint(i.Sockets)))
+	row(fmt.Sprintf("%-7s %-13s", "SOCKETS", fmt.Sprint(i.Sockets)))
+	if cfg.Baremetal {
+		row(fmt.Sprintf("%-7s %-13s", "TEMP", i.Temperature))
+	}
 	fmt.Fprintln(w, p.c(muted, "├"+border+"┤"))
 
 	// Network interfaces info info
@@ -112,11 +133,4 @@ func humanBytes(v uint64) string {
 		return fmt.Sprintf("%.1f GiB", float64(v)/(mb*1024))
 	}
 	return fmt.Sprintf("%.1f MiB", float64(v)/mb)
-}
-
-func changeEmptyString(src, want string) string {
-	if src == "" {
-		return want
-	}
-	return src
 }

@@ -14,10 +14,13 @@ import (
 	"strings"
 	"sync"
 	"time"
+
+	"github.com/eterline/deb-motd/internal/config"
+	"github.com/eterline/deb-motd/internal/tools"
 )
 
 // Collect gathers host metrics using Linux procfs/sysfs and available system tools.
-func Collect(ctx context.Context) Info {
+func Collect(ctx context.Context, cfg *config.DebMotdConfig) Info {
 	started := time.Now()
 
 	i := Info{
@@ -279,7 +282,7 @@ func netIfaces() []NetIface {
 
 		info := NetIface{
 			Name: iface.Name,
-			MAC:  changeEmptyString(iface.HardwareAddr.String(), "---"),
+			MAC:  tools.ChangeEmptyString(iface.HardwareAddr.String(), "---"),
 			MTU:  iface.MTU,
 		}
 

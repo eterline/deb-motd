@@ -1,0 +1,8 @@
+{
+    "descriptions": {
+        "Text": "Text"
+    },
+    "disk_timeout": 1,
+    "baremetal": false,
+    "docker": true
+}
