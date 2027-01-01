@@ -20,7 +20,7 @@ type Info struct {
 	RXBytes       uint64
 	TXBytes       uint64
 	NetIfaces     []NetIface
-	Sockets       int
+	Sockets       SocketsOpened
 	Users         []UserSession
 	Disks         []Disk
 	InitSystem    string
@@ -30,6 +30,11 @@ type Info struct {
 	UpdateSource  string
 	DurationMS    int64
 	Docker        *DockerInfo
+}
+
+type SocketsOpened struct {
+	UDP int
+	TCP int
 }
 
 // Disk describes a mounted filesystem.

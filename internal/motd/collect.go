@@ -310,19 +310,33 @@ func netIfaces() []NetIface {
 	return ifaces
 }
 
-func socketCount() int {
-	count := 0
-	for _, p := range []string{"/proc/net/tcp", "/proc/net/tcp6", "/proc/net/udp", "/proc/net/udp6"} {
+func socketCount() SocketsOpened {
+
+	var c SocketsOpened
+
+	for _, p := range []string{"/proc/net/tcp", "/proc/net/tcp6"} {
 		b, err := os.ReadFile(p)
 		if err != nil {
 			continue
 		}
 		lines := strings.Split(strings.TrimSpace(string(b)), "\n")
 		if len(lines) > 1 {
-			count += len(lines) - 1
+			c.TCP += len(lines) - 1
 		}
 	}
-	return count
+
+	for _, p := range []string{"/proc/net/udp", "/proc/net/udp6"} {
+		b, err := os.ReadFile(p)
+		if err != nil {
+			continue
+		}
+		lines := strings.Split(strings.TrimSpace(string(b)), "\n")
+		if len(lines) > 1 {
+			c.UDP += len(lines) - 1
+		}
+	}
+
+	return c
 }
 
 func loggedUsers(ctx context.Context) []UserSession {

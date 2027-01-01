@@ -57,13 +57,14 @@ func Render(cfg *config.DebMotdConfig, w io.Writer, i Info, opts RenderOptions) 
 	row(fmt.Sprintf("%-7s %-6s %-12s %-7s %-6s %-12s", "CPU", fmt.Sprintf("%.1f%%", i.CPUPercent), bar(i.CPUPercent, 12), "LOAD", i.Load, ""))
 	memPct := percent(i.MemUsedMB, i.MemTotalMB)
 	row(fmt.Sprintf("%-7s %-13s %-12s %-7s %-13s", "MEMORY", fmt.Sprintf("%d/%d MB", i.MemUsedMB, i.MemTotalMB), bar(float64(memPct), 12), "SWAP", fmt.Sprintf("%d/%d MB", i.SwapUsedMB, i.SwapTotalMB)))
-	row(fmt.Sprintf("%-7s %-13s", "SOCKETS", fmt.Sprint(i.Sockets)))
 	if cfg.Baremetal {
 		row(fmt.Sprintf("%-7s %-13s", "TEMP", i.Temperature))
 	}
 	fmt.Fprintln(w, p.c(muted, "├"+border+"┤"))
 
 	// Network interfaces info info
+	row(fmt.Sprintf("%-12s %-7s", "SOCKETS TCP", fmt.Sprint(i.Sockets.TCP)))
+	row(fmt.Sprintf("%-12s %-7s", "SOCKETS UDP", fmt.Sprint(i.Sockets.UDP)))
 	row(fmt.Sprintf("%-12s %-20s %-11s %-14s", "NETWORK RX", humanBytes(i.RXBytes), "NETWORK TX", humanBytes(i.TXBytes)))
 	row(fmt.Sprintf("%-12s %-20s %-39s", "INTERFACE", "MAC", "ADDRESS"))
 	for _, iface := range i.NetIfaces {
@@ -99,7 +100,7 @@ func Render(cfg *config.DebMotdConfig, w io.Writer, i Info, opts RenderOptions) 
 		row(fmt.Sprintf("%-14s %-10s", "API VER", i.Docker.APIVersion))
 		row(fmt.Sprintf("%-14s %-10s", "KERNEL VER", i.Docker.KernelVersion))
 		fmt.Fprintln(w, p.c(muted, "├"+border+"┤"))
-		row(fmt.Sprintf("%-14s %-10s %-10s %-10s %-7s %-23s", "CONTAINERS", "TOTAL", "RUNNING", "PAUSED", "IMAGES", "VOLUMES"))
+		row(fmt.Sprintf("%-14s %-10s %-10s %-10s %-7s", "TOTAL", "RUNNING", "PAUSED", "IMAGES", "VOLUMES"))
 		row(fmt.Sprintf("%-14d %-10d %-10d %-10d %-7d",
 			i.Docker.Containers.Total,
 			i.Docker.Containers.Running,
