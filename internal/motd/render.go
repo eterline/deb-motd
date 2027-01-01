@@ -72,12 +72,14 @@ func Render(cfg *config.DebMotdConfig, w io.Writer, i Info, opts RenderOptions) 
 	}
 
 	// User sessions info
-	fmt.Fprintln(w, p.c(muted, "├"+border+"┤"))
 	userCount := len(i.Users)
-	row(fmt.Sprintf("%-11s %s", "USERS LOGGED", fmt.Sprint(userCount)))
-	row(fmt.Sprintf("%-12s %-20s %-39s", "USER", "TERMINAL", "HOST"))
-	for _, user := range i.Users {
-		row(fmt.Sprintf("%-12s %-20s %-39s", user.Name, user.Terminal, user.Host))
+	if userCount > 0 {
+		fmt.Fprintln(w, p.c(muted, "├"+border+"┤"))
+		row(fmt.Sprintf("%-11s %s", "USERS LOGGED", fmt.Sprint(userCount)))
+		row(fmt.Sprintf("%-12s %-20s %-39s", "USER", "TERMINAL", "HOST"))
+		for _, user := range i.Users {
+			row(fmt.Sprintf("%-12s %-20s %-39s", user.Name, user.Terminal, user.Host))
+		}
 	}
 
 	// Network and Unit services info
