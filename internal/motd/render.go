@@ -34,7 +34,7 @@ func Render(cfg *config.DebMotdConfig, w io.Writer, i Info, opts RenderOptions) 
 	border := "──────────────────────────────────────────────────────────────────────────────"
 	fmt.Fprintln(w, p.c(muted, "╭"+border+"╮"))
 	row := func(s string) { fmt.Fprintf(w, "│ %-76s │\n", fit(s, 76)) }
-	fmt.Fprintln(w, p.c(bold+cyan, "│ "+fit("WELCOME!  /  SYSTEM OVERVIEW  /  EN+ Digital", 76)+" │"))
+	fmt.Fprintln(w, p.c(bold+cyan, "│ "+fit("WELCOME!  /  SYSTEM OVERVIEW", 76)+" │"))
 	fmt.Fprintln(w, p.c(muted, "├"+border+"┤"))
 	row(fmt.Sprintf("%-7s %-25s %-6s %-35s", "HOST", fit(i.Hostname, 25), "OS", fit(i.OS, 35)))
 	row(fmt.Sprintf("%-7s %-25s %-6s %-35s", "KERNEL", fit(i.Kernel, 25), "ARCH", fit(i.Architecture, 35)))
@@ -44,12 +44,11 @@ func Render(cfg *config.DebMotdConfig, w io.Writer, i Info, opts RenderOptions) 
 		fmt.Fprintln(w, p.c(muted, "├"+border+"┤"))
 		for descr, key := range cfg.Descriptions {
 
-			line := fmt.Sprintf("%-8s| %-35s",
-				fit(strings.TrimSpace(descr), 8),
-				fit(tools.ChangeEmptyString(strings.TrimSpace(key), "---"), 35),
+			line := fmt.Sprintf("%-10s : %s", fit(strings.TrimSpace(descr), 10),
+				fit(tools.ChangeEmptyString(strings.TrimSpace(key), "---"), 65),
 			)
 
-			fmt.Fprintln(w, p.c(bold+green, "│ "+fit(line, 76)+" │"))
+			fmt.Fprintln(w, p.c(bold+green, "| "+fit(line, 76)+" │"))
 
 		}
 	}
@@ -90,6 +89,29 @@ func Render(cfg *config.DebMotdConfig, w io.Writer, i Info, opts RenderOptions) 
 		row(fmt.Sprintf("%-14s %-8s %-8s %-8s %-7s %-23s", "FILESYSTEM", "SIZE", "USED", "FREE", "USE", "MOUNT"))
 		for _, d := range i.Disks {
 			row(fmt.Sprintf("%-14s %-8s %-8s %-8s %-7s %-23s", fit(d.Filesystem, 14), d.Size, d.Used, d.Available, d.Percent, fit(d.Mountpoint, 23)))
+		}
+	}
+
+	// Docker metadata
+	if i.Docker != nil {
+		fmt.Fprintln(w, p.c(muted, "├"+border+"┤"))
+		row(fmt.Sprintf("%-14s %-10s", "DOCKER VER", i.Docker.Version))
+		row(fmt.Sprintf("%-14s %-10s", "API VER", i.Docker.APIVersion))
+		row(fmt.Sprintf("%-14s %-10s", "KERNEL VER", i.Docker.KernelVersion))
+		fmt.Fprintln(w, p.c(muted, "├"+border+"┤"))
+		row(fmt.Sprintf("%-14s %-10s %-10s %-10s %-7s %-23s", "CONTAINERS", "TOTAL", "RUNNING", "PAUSED", "IMAGES", "VOLUMES"))
+		row(fmt.Sprintf("%-14d %-10d %-10d %-10d %-7d",
+			i.Docker.Containers.Total,
+			i.Docker.Containers.Running,
+			i.Docker.Containers.Paused,
+			i.Docker.Images,
+			i.Docker.Volumes,
+		))
+
+		fmt.Fprintln(w, p.c(muted, "├"+border+"┤"))
+		row(fmt.Sprintf("%-45s %-15s %-15s", "NAME", "ID", "STATE"))
+		for _, c := range i.Docker.Running {
+			row(fmt.Sprintf("%-45s %-15s %-15s", c.Name, c.ID, c.State))
 		}
 	}
 

@@ -29,6 +29,7 @@ type Info struct {
 	Updates       int
 	UpdateSource  string
 	DurationMS    int64
+	Docker        *DockerInfo
 }
 
 // Disk describes a mounted filesystem.
@@ -52,6 +53,30 @@ type UserSession struct {
 	Name     string
 	Terminal string
 	Host     string
+}
+
+type DockerInfo struct {
+	Version       string
+	APIVersion    string
+	KernelVersion string
+
+	Images     int
+	Volumes    int
+	Containers DockerContainers
+	Running    []DockerContainerInfo
+}
+
+type DockerContainers struct {
+	Total   int
+	Running int
+	Paused  int
+	Stopped int
+}
+
+type DockerContainerInfo struct {
+	Name  string
+	ID    string
+	State string
 }
 
 // RenderOptions controls terminal output.

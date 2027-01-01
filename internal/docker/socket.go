@@ -7,6 +7,7 @@ import (
 	"fmt"
 	"io"
 	"net/http"
+	"time"
 
 	"github.com/eterline/deb-motd/internal/tools"
 )
@@ -15,19 +16,23 @@ type DockerSimpeCaller struct {
 	client *http.Client
 }
 
-func NewDockerSimpeCaller(socket string) *DockerSimpeCaller {
-	return &DockerSimpeCaller{
-		client: tools.NewHttpOverSocketClient(socket),
+func NewDockerSimpleCaller(socket string) (*DockerSimpeCaller, error) {
+	client, err := tools.NewHttpOverSocketClient(
+		socket,
+		tools.WithDialTimeout(time.Millisecond*500),
+		tools.WithTimeout(time.Millisecond*500),
+	)
+	if err != nil {
+		return nil, fmt.Errorf("failed create docker socket client: %w", err)
 	}
+
+	return &DockerSimpeCaller{
+		client: client,
+	}, nil
 }
 
-func (dsc *DockerSimpeCaller) callGet(ctx context.Context, endpoint string) ([]byte, error) {
-	req, err := http.NewRequestWithContext(
-		ctx,
-		http.MethodGet,
-		"http://docker"+endpoint,
-		nil,
-	)
+func (dsc *DockerSimpeCaller) get(ctx context.Context, endpoint string) ([]byte, error) {
+	req, err := http.NewRequestWithContext(ctx, http.MethodGet, endpoint, nil)
 	if err != nil {
 		return nil, err
 	}
@@ -47,7 +52,6 @@ func (dsc *DockerSimpeCaller) callGet(ctx context.Context, endpoint string) ([]b
 
 func parseBodyJSON[T any](data []byte) (value T, err error) {
 	dec := json.NewDecoder(bytes.NewReader(data))
-	// dec.DisallowUnknownFields()
 
 	if err := dec.Decode(&value); err != nil {
 		var dflt T
@@ -58,7 +62,7 @@ func parseBodyJSON[T any](data []byte) (value T, err error) {
 }
 
 func (dsc *DockerSimpeCaller) Version(ctx context.Context) (VersionDTO, error) {
-	data, err := dsc.callGet(ctx, "/version")
+	data, err := dsc.get(ctx, DOCKER_ENDPOINT_VERSION)
 	if err != nil {
 		return VersionDTO{}, fmt.Errorf("get version: %w", err)
 	}
@@ -72,42 +76,42 @@ func (dsc *DockerSimpeCaller) Version(ctx context.Context) (VersionDTO, error) {
 }
 
 func (dsc *DockerSimpeCaller) Images(ctx context.Context) ([]ImageDTO, error) {
-	data, err := dsc.callGet(ctx, "/images/json")
+	data, err := dsc.get(ctx, DOCKER_ENDPOINT_IMAGES)
 	if err != nil {
-		return nil, fmt.Errorf("get version: %w", err)
+		return nil, fmt.Errorf("get images: %w", err)
 	}
 
 	res, err := parseBodyJSON[[]ImageDTO](data)
 	if err != nil {
-		return nil, fmt.Errorf("get version: %w", err)
+		return nil, fmt.Errorf("get images: %w", err)
 	}
 
 	return res, nil
 }
 
 func (dsc *DockerSimpeCaller) Conatiners(ctx context.Context) ([]ContainerDTO, error) {
-	data, err := dsc.callGet(ctx, "/containers/json")
+	data, err := dsc.get(ctx, DOCKER_ENDPOINT_CONTAINERS)
 	if err != nil {
-		return nil, fmt.Errorf("get version: %w", err)
+		return nil, fmt.Errorf("get containers: %w", err)
 	}
 
 	res, err := parseBodyJSON[[]ContainerDTO](data)
 	if err != nil {
-		return nil, fmt.Errorf("get version: %w", err)
+		return nil, fmt.Errorf("get containers: %w", err)
 	}
 
 	return res, nil
 }
 
 func (dsc *DockerSimpeCaller) Volumes(ctx context.Context) (VolumeListDTO, error) {
-	data, err := dsc.callGet(ctx, "/volumes")
+	data, err := dsc.get(ctx, DOCKER_ENDPOINT_VOLUMES)
 	if err != nil {
-		return VolumeListDTO{}, fmt.Errorf("get version: %w", err)
+		return VolumeListDTO{}, fmt.Errorf("get volumes: %w", err)
 	}
 
 	res, err := parseBodyJSON[VolumeListDTO](data)
 	if err != nil {
-		return VolumeListDTO{}, fmt.Errorf("get version: %w", err)
+		return VolumeListDTO{}, fmt.Errorf("get volumes: %w", err)
 	}
 
 	return res, nil

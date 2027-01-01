@@ -4,6 +4,7 @@ import (
 	"bufio"
 	"bytes"
 	"context"
+	"errors"
 	"fmt"
 	"net"
 	"os"
@@ -16,6 +17,7 @@ import (
 	"time"
 
 	"github.com/eterline/deb-motd/internal/config"
+	"github.com/eterline/deb-motd/internal/docker"
 	"github.com/eterline/deb-motd/internal/tools"
 )
 
@@ -84,6 +86,10 @@ func Collect(ctx context.Context, cfg *config.DebMotdConfig) Info {
 	wg.Go(func() {
 		i.Sockets = socketCount()
 		i.Users = loggedUsers(ctx)
+	})
+
+	wg.Go(func() {
+		i.Docker = readDocker(ctx, cfg.Docker, cfg.DockerSocket)
 	})
 
 	wg.Wait()
@@ -367,4 +373,49 @@ func diskUsage(ctx context.Context) []Disk {
 		disks = append(disks, Disk{Filesystem: f[0], Size: f[1], Used: f[2], Available: f[3], Percent: f[4], Mountpoint: strings.Join(f[5:], " ")})
 	}
 	return disks
+}
+
+func readDocker(ctx context.Context, enabled bool, socket string) *DockerInfo {
+	if !enabled {
+		return nil
+	}
+
+	client, err := docker.NewDockerSimpleCaller(socket)
+	if err != nil {
+		return nil
+	}
+
+	var wg sync.WaitGroup
+
+	var (
+		ver        docker.VersionDTO
+		images     []docker.ImageDTO
+		containers []docker.ContainerDTO
+		volumes    docker.VolumeListDTO
+		errs       = make([]error, 4)
+	)
+
+	wg.Go(func() {
+		ver, errs[0] = client.Version(ctx)
+	})
+
+	wg.Go(func() {
+		images, errs[1] = client.Images(ctx)
+	})
+
+	wg.Go(func() {
+		containers, errs[2] = client.Conatiners(ctx)
+	})
+
+	wg.Go(func() {
+		volumes, errs[3] = client.Volumes(ctx)
+	})
+
+	wg.Wait()
+
+	if errors.Join(errs...) != nil {
+		return nil
+	}
+
+	return BuildDockerInfo(ver, containers, images, volumes)
 }

@@ -12,6 +12,7 @@ type DebMotdConfig struct {
 	DiskTimeoutSec int               `json:"disk_timeout"`
 	Baremetal      bool              `json:"baremetal"`
 	Docker         bool              `json:"docker"`
+	DockerSocket   string            `json:"docker_socket"`
 }
 
 var cfgDefault = DebMotdConfig{
@@ -19,6 +20,7 @@ var cfgDefault = DebMotdConfig{
 	DiskTimeoutSec: 1,
 	Baremetal:      false,
 	Docker:         true,
+	DockerSocket:   "/var/run/docker.sock",
 }
 
 func InitDebMotdConfig(files ...string) *DebMotdConfig {
